@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>우리 가족 캘린더</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 24px;
+      font-family: Arial, "Malgun Gothic", sans-serif;
+      background: #f3f6fb; color: #1f2937;
+    }
+    .app {
+      max-width: 760px; margin: 0 auto; background: white;
+      border-radius: 20px; padding: 24px;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, .08);
+    }
+    header { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+    h1 { margin:0; font-size:26px; }
+    .muted { color:#6b7280; font-size:13px; }
+    .login, .panel { margin-top:22px; padding:18px; background:#f8fafc; border-radius:14px; }
+    label { display:block; font-weight:600; margin:12px 0 7px; }
+    input, select, button {
+      font:inherit; border:1px solid #d1d5db; border-radius:9px; padding:11px;
+    }
+    input, select { width:100%; background:white; }
+    button { cursor:pointer; background:#2563eb; color:white; border:0; font-weight:600; }
+    button.secondary { background:#e5e7eb; color:#374151; }
+    .calendar-head { display:flex; justify-content:space-between; align-items:center; margin:22px 0 12px; }
+    .month-controls { display:flex; align-items:center; gap:12px; }
+    .month-controls button { padding:7px 12px; }
+    .week, .days { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+    .week div { text-align:center; color:#6b7280; font-size:13px; padding:8px 0; }
+    .day {
+      min-height:76px; border:1px solid #e5e7eb; border-radius:9px;
+      padding:7px; background:white; cursor:pointer; overflow:hidden;
+    }
+    .day.selected { border:2px solid #2563eb; background:#eff6ff; }
+    .day.empty { background:transparent; border:0; cursor:default; }
+    .date { font-size:13px; font-weight:700; }
+    .dot { display:block; margin-top:5px; padding:3px 5px; border-radius:5px; color:white; font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .member-list { display:flex; flex-wrap:wrap; gap:12px; margin-top:16px; }
+    .member-key { display:flex; align-items:center; gap:6px; font-size:12px; }
+    .swatch { width:10px; height:10px; border-radius:50%; display:inline-block; }
+    .event { display:flex; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid #e5e7eb; }
+    .event:last-child { border-bottom:0; }
+    .event-color { width:4px; height:36px; border-radius:4px; }
+    .event-main { flex:1; }
+    .event small { display:block; color:#6b7280; margin-top:4px; }
+    .delete { background:#fee2e2; color:#991b1b; padding:7px 10px; }
+    .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .form-grid .full { grid-column:1/-1; }
+    .hidden { display:none; }
+    @media(max-width:520px) {
+      body { padding:10px; }
+      .app { padding:15px; }
+      h1 { font-size:21px; }
+      .day { min-height:62px; padding:5px; }
+      .dot { font-size:9px; }
+      .form-grid { grid-template-columns:1fr; }
+      .form-grid .full { grid-column:auto; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>우리 가족 캘린더</h1>
+      <div class="muted">가족의 일정을 한곳에서 관리해요</div>
+    </div>
+    <div style="font-size:30px">🗓️</div>
+  </header>
+
+  <section id="login" class="login">
+    <h3 style="margin-top:0">누구로 접속하시겠어요?</h3>
+    <label for="loginMember">가족 구성원</label>
+    <select id="loginMember">
+      <option>아빠</option><option>엄마</option><option>첫째 딸</option><option>둘째 딸</option>
+    </select>
+    <button id="loginButton" style="width:100%;margin-top:14px">캘린더 입장하기</button>
+  </section>
+
+  <section id="calendarApp" class="hidden">
+    <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div><strong id="welcome"></strong><div class="muted">현재 선택한 가족 구성원</div></div>
+      <button id="logoutButton" class="secondary">다른 가족 선택</button>
+    </div>
+
+    <div class="calendar-head">
+      <div class="month-controls">
+        <button id="prevMonth" aria-label="이전 달">‹</button>
+        <strong id="monthLabel"></strong>
+        <button id="nextMonth" aria-label="다음 달">›</button>
+      </div>
+      <button id="todayButton" class="secondary">오늘</button>
+    </div>
+    <div class="week">
+      <div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div>
+    </div>
+    <div id="days" class="days"></div>
+
+    <div class="member-list" id="memberLegend"></div>
+
+    <section class="panel">
+      <h3 id="selectedDateTitle" style="margin-top:0"></h3>
+      <div id="eventList"></div>
+    </section>
+
+    <section class="panel">
+      <h3 style="margin-top:0">새 일정 등록</h3>
+      <form id="eventForm">
+        <div class="form-grid">
+          <div class="full">
+            <label for="eventTitle">일정 제목</label>
+            <input id="eventTitle" required maxlength="80" placeholder="예: 가족 외식">
+          </div>
+          <div>
+            <label for="eventMember">담당 가족</label>
+            <select id="eventMember">
+              <option>엄마</option><option>아빠</option><option>첫째 딸</option><option>둘째 딸</option>
+            </select>
+          </div>
+          <div>
+            <label for="eventTime">시간</label>
+            <input id="eventTime" type="time" value="09:00">
+          </div>
+        </div>
+        <button type="submit" style="width:100%;margin-top:16px">일정 추가하기</button>
+      </form>
+    </section>
+    <p class="muted">안내: 이 첫 버전은 현재 사용 중인 브라우저에 일정이 저장됩니다. 다른 휴대폰과 자동 공유하려면 다음 단계에서 온라인 데이터베이스와 가족별 로그인을 연결해야 합니다.</p>
+  </section>
+</div>
+<script>
+(() => {
+  const members = ["엄마", "아빠", "첫째 딸", "둘째 딸"];
+  const colors = {"엄마":"#db3980","아빠":"#3478db","첫째 딸":"#20a36a","둘째 딸":"#9259d6"};
+  const storageKey = "our-family-calendar-events-v1";
+  let currentUser = "";
+  let cursor = new Date();
+  cursor.setDate(1);
+  let selectedDate = new Date();
+  let events = [];
+  try { events = JSON.parse(localStorage.getItem(storageKey) || "[]"); } catch (_) { events = []; }
+
+  const $ = id => document.getElementById(id);
+  const dateKey = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  const sameDay = (a,b) => dateKey(a) === dateKey(b);
+
+  $("memberLegend").innerHTML = members.map(m =>
+    `<span class="member-key"><i class="swatch" style="background:${colors[m]}"></i>${m}</span>`
+  ).join("");
+
+  $("loginButton").addEventListener("click", () => {
+    currentUser = $("loginMember").value;
+    $("eventMember").value = currentUser;
+    $("welcome").textContent = `${currentUser}님, 환영합니다`;
+    $("login").classList.add("hidden");
+    $("calendarApp").classList.remove("hidden");
+    render();
+  });
+
+  $("logoutButton").addEventListener("click", () => {
+    $("calendarApp").classList.add("hidden");
+    $("login").classList.remove("hidden");
+  });
+
+  $("prevMonth").addEventListener("click", () => { cursor.setMonth(cursor.getMonth()-1); render(); });
+  $("nextMonth").addEventListener("click", () => { cursor.setMonth(cursor.getMonth()+1); render(); });
+  $("todayButton").addEventListener("click", () => { cursor = new Date(); cursor.setDate(1); selectedDate = new Date(); render(); });
+
+  function render() {
+    $("monthLabel").textContent = `${cursor.getFullYear()}년 ${cursor.getMonth()+1}월`;
+    $("selectedDateTitle").textContent = `${selectedDate.getFullYear()}년 ${selectedDate.getMonth()+1}월 ${selectedDate.getDate()}일 일정`;
+    const firstDay = new Date(cursor.getFullYear(), cursor.getMonth(), 1).getDay();
+    const count = new Date(cursor.getFullYear(), cursor.getMonth()+1, 0).getDate();
+    const cells = [];
+    for (let i=0; i<firstDay; i++) cells.push('<div class="day empty"></div>');
+    for (let n=1; n<=count; n++) {
+      const d = new Date(cursor.getFullYear(), cursor.getMonth(), n);
+      const dayEvents = events.filter(e => e.date === dateKey(d));
+      const dots = dayEvents.slice(0,2).map(e =>
+        `<span class="dot" style="background:${colors[e.member]}">${escapeHtml(e.title)}</span>`
+      ).join("");
+      cells.push(`<div class="day ${sameDay(d,selectedDate)?"selected":""}" data-day="${n}">
+        <div class="date">${n}</div>${dots}</div>`);
+    }
+    $("days").innerHTML = cells.join("");
+    $("days").querySelectorAll("[data-day]").forEach(el => el.addEventListener("click", () => {
+      selectedDate = new Date(cursor.getFullYear(), cursor.getMonth(), Number(el.dataset.day));
+      render();
+    }));
+    renderEvents();
+  }
+
+  function renderEvents() {
+    const todays = events.filter(e => e.date === dateKey(selectedDate)).sort((a,b)=>a.time.localeCompare(b.time));
+    if (!todays.length) {
+      $("eventList").innerHTML = '<div class="muted">등록된 일정이 없습니다.</div>';
+      return;
+    }
+    $("eventList").innerHTML = todays.map(e => `
+      <div class="event">
+        <div class="event-color" style="background:${colors[e.member]}"></div>
+        <div class="event-main"><strong>${escapeHtml(e.title)}</strong><small>${escapeHtml(e.member)} · ${escapeHtml(e.time)}</small></div>
+        <button class="delete" data-delete="${e.id}" type="button">삭제</button>
+      </div>`).join("");
+    $("eventList").querySelectorAll("[data-delete]").forEach(btn => btn.addEventListener("click", () => {
+      events = events.filter(e => e.id !== btn.dataset.delete);
+      save(); render();
+    }));
+  }
+
+  $("eventForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const title = $("eventTitle").value.trim();
+    if (!title) return;
+    events.push({
+      id: (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()+Math.random())),
+      date: dateKey(selectedDate),
+      title,
+      member: $("eventMember").value,
+      time: $("eventTime").value || "09:00"
+    });
+    save();
+    $("eventTitle").value = "";
+    render();
+  });
+
+  function save() { localStorage.setItem(storageKey, JSON.stringify(events)); }
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+})();
+</script>
+</body>
+</html>
